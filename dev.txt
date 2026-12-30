@@ -1,0 +1,4 @@
+-r requirements.txt
+aiosmtpd==1.4.6
+ruff==0.17.8
+mypy==2.5.0

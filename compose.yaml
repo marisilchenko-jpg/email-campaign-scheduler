@@ -1,0 +1,17 @@
+services:
+  web:
+    image: mailplan:local
+    build: .
+    env_file: .env
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["mail:/data"]
+    restart: unless-stopped
+  worker:
+    image: mailplan:local
+    depends_on: [web]
+    env_file: .env
+    command: python engine.py
+    volumes: ["mail:/data"]
+    restart: unless-stopped
+volumes:
+  mail:

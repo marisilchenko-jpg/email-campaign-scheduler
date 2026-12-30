@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5fa;color:#19283b;font:16px/1.5 system-ui,sans-serif}
+header{background:#19283b}
+nav,main{max-width:1160px;padding:18px 4%;margin:auto}
+nav,.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between}
+nav strong{font-size:21px;color:#93e5d3;margin-right:auto}
+nav a{color:#dbe4ff}
+nav .on{color:#93e5d3;border-bottom:2px solid}
+a{color:#2455ba;text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}
+section,.metrics>div,article{background:white;border:1px solid #dfe4ed;padding:22px;border-radius:16px;margin:16px 0;overflow-wrap:anywhere}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px}
+h2{font-size:20px;margin-top:8px}
+input,select,textarea,button,.btn{font:inherit;border:1px solid #cad4e2;color:inherit;background:white;padding:10px 13px;border-radius:9px;max-width:100%;margin:5px 4px 5px 0}
+button,.btn{cursor:pointer;background:#2454bf;color:white;border:0;font-weight:600}
+button:hover,.btn:hover{background:#193988}
+button:disabled{opacity:.45}
+nav button,#tools button{background:#e8efff;color:#224991;font-size:14px;padding:7px 10px}
+label{display:inline-block;margin:5px 10px 5px 0}
+input:not([type=checkbox],[type=radio]),select{min-width:0}
+textarea,#editor{padding:18px;min-height:180px;width:100%;border:1px solid #cbd4e4;border-radius:10px}
+#editor{margin-top:12px}
+.phone{max-width:375px}
+.grid,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.grid input,.grid select{display:block;width:100%}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));font-size:13px;color:#57677c}
+.metrics>div{padding:12px;background:#f9fbfe;margin:12px 0}
+.metrics b{display:block;color:#182943;font-size:23px}
+mark,aside{color:#156554;background:#dcf6ef;border-radius:9px;padding:6px 10px}
+aside{margin:10px 0;padding:14px}
+small{color:#586780;display:block}
+.scroll{overflow:auto}
+table{width:100%;text-align:left;border-collapse:collapse;font-size:14px}
+td,th{padding:12px;border-bottom:1px solid #dde4ee}
+.login{margin:12vh auto;max-width:460px}
+summary{cursor:pointer}
+[hidden]{display:none}
+

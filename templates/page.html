@@ -1,0 +1,160 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Почтовая • Кампании</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/main.js"></script>
+{% macro start(op,id=0,lid=0) %}<form method="post" action="/do/{{op}}" enctype="multipart/form-data"><input type=hidden name=csrf value="{{session.csrf}}"><input type=hidden name=id value="{{id}}">{% if lid %}<input type=hidden name=lid value="{{lid}}">{% endif %}{% endmacro %}
+{% macro dt(t) %}{% if t %}<time data-ts="{{t}}"></time>{% else %}—{% endif %}{% endmacro %}
+{% macro button(op,label,id) %}{{start(op,id)}}<button>{{label}}</button></form>
+{% endmacro %}
+{% macro test(id=0) %}{{start('test',id)}}<input name=recipient type=email required placeholder="Адрес для пробы">
+<button>Отправить тест</button></form>
+{% endmacro %}
+{% macro when() %}
+<label class=date>Местные дата и время <input type=datetime-local required><input name=when type=hidden><small class=zone></small></label>{% endmacro %}
+{% macro pages(n) %}<div>{% if num>1 %}<a data-page="{{num-1}}">← Назад</a>{% endif %} Страница {{num}} {% if n>50 %}<a data-page="{{num+1}}">Далее →</a>{% endif %}</div>{% endmacro %}
+{% macro metrics(a) %}
+
+<div class=metrics>{% for label,v in [('Получатели',a.total),('В очереди',a.pending),('Передаются',a.active),('Отправлено',a.delivered),('Ошибки',a.failed),('Открыли',a.opened),('Открытия',a.views),('Доля открытий','%.1f'|format(100*a.opened/(a.delivered or 1))+'%')] %}<div>{{label}}<b>{{v}}</b></div>{% endfor %}</div>
+{% endmacro %}
+<body><header><nav><strong>✉ Почтовая</strong>
+{% if session.admin %}{% for k,t in [('dashboard','Обзор'),('contacts','Контакты'),('lists','Списки'),('campaigns','Кампании'),('settings','Настройки')] %}<a class="{{'on' if page==k}}" href="/{{k}}">{{t}}</a>{% endfor %}{{button('logout','Выйти',0)}}{% endif %}</nav></header>
+<main>{% for m in get_flashed_messages() %}<aside>{{m}}</aside>{% endfor %}
+{% if page=='login' %}
+<section class=login><h1>Вход в Почтовую</h1><form method=post action=/login><input type=hidden name=csrf value="{{session.csrf}}"><input type=password name=password placeholder="Пароль администратора" required>
+<button>Войти</button></form>
+</section>
+
+{% elif page=='error' %}
+<section>{{error}} <button id=back>Назад</button></section>
+
+{% elif page in ['campaigns','dashboard'] %}
+
+<div class=row><h1>{{'Обзор' if page=='dashboard' else 'Кампании'}}</h1><a class=btn href="/compose">＋ Создать кампанию</a></div>
+{% if page=='dashboard' %}
+<div class=metrics>{% for k,v in [('Контакты',contacts),('Списки',lists|length),('Кампании',campaigns|length),('Отправлено за сутки',recent),('В очереди',campaigns|sum(attribute='pending'))] %}<div>{{k}}<b>{{v}}</b></div>{% endfor %}</div><h2>История кампаний</h2>{% endif %}
+{% for a in campaigns %}
+<section>
+<div class=row><a href="/detail?id={{a.id}}"><strong>{{a.name}} ↗</strong></a><mark>{{a.state}}</mark></div><p>{{a.subject}}</p>
+{% if a.scheduledAt %}<aside>Запланировано на {{dt(a.scheduledAt)}}</aside>{% endif %}
+<small>Создана {{dt(a.created)}} · Старт {{dt(a.started)}} · Завершена {{dt(a.completed)}}</small>{{metrics(a)}}</section>
+
+{% else %}
+<section><h2>Первая рассылка</h2><p>Настройте отправителя, создайте список и добавьте адреса подписчиков.</p><a href="/settings">1. Настроить SMTP</a>　<a href="/lists">2. Создать список</a>　<a href="/contacts">3. Добавить контакты</a></section>
+{% endfor %}
+{% elif page=='settings' %}
+<h1>Настройки SMTP</h1>
+<section>{{start('settings')}}
+<div class=grid>
+{% for k,t in [('host','Сервер'),('port','Порт'),('username','Логин'),('password','Пароль SMTP'),('sender','Имя отправителя'),('address','Email отправителя'),('reply','Reply-To')] %}
+<label>{{t}}<input name="{{k}}" type="{{'password' if k in ['username','password'] else 'text'}}" autocomplete=off value="{{cfg.get(k,'')}}" {{'required' if k not in ['reply','username','password']}}></label>{% endfor %}
+
+<label>Шифрование<select name=mode>{% for x in ['STARTTLS','TLS','NONE'] %}<option {{'selected' if cfg.mode==x}}>{{x}}</option>{% endfor %}</select></label></div>
+<p>Оставьте логин и пароль пустыми, чтобы сохранить прежние значения. Лимит {{limit}} писем в час.</p>
+
+<label><input name=reset type=checkbox> Сбросить учётные данные</label>
+<button>Сохранить</button></form>
+</section>
+
+
+<section><h2>Проверка сохранённых настроек</h2>{{button('connect','Проверить соединение',0)}}{{test()}}</section>
+
+{% elif page=='lists' %}
+<h1>Списки</h1>
+<section>{{start('create')}}<input name=name placeholder="Название списка" required>
+<button>Создать список</button></form>
+</section>
+
+{% for l in lists %}
+<section class=row><a href="/contacts?list={{l.id}}">{{l.name}} · {{l.n}}</a>{{start('rename',0,l.id)}}<input name=name value="{{l.name}}" required>
+<button>Переименовать</button></form>
+{{start('drop',0,l.id)}}<button>Удалить список</button></form>
+</section>
+{% endfor %}
+{% elif page=='contacts' %}
+<h1>Контакты</h1>
+<section><h2>Добавить подписчиков</h2>
+{% if lists %}{{start('import')}}<select name=lid>{% for l in lists %}<option value="{{l.id}}" {{'selected' if lid==l.id}}>{{l.name}}</option>{% endfor %}</select>
+<textarea name=text placeholder="Адрес или несколько адресов через пробел, запятую или новую строку"></textarea>
+<input name=firstName placeholder="Имя"><input name=lastName placeholder="Фамилия"><p>Или загрузите CSV / TXT в UTF-8 до 2,8 МБ и 20 000 строк</p><input type=file name=file accept=".txt,.csv">
+<button>Импортировать</button></form>
+
+{% else %}<a href="/lists">Сначала создайте список →</a>{% endif %}</section>
+
+
+<section><form><input name=q placeholder="Найти email" value="{{request.args.get('q','')}}"><select name=list><option value=0>Все списки</option>{% for l in lists %}<option value="{{l.id}}" {{'selected' if lid==l.id}}>{{l.name}}</option>{% endfor %}</select>
+<button>Найти</button></form>
+
+<form id=bulk method=post action="/do/delete"><input type=hidden name=csrf value="{{session.csrf}}">
+<button>Удалить выбранных из всех списков</button></form>
+
+{% for p in people[:50] %}
+<div class=row>
+<label><input form=bulk type=checkbox name=selected value="{{p.email}}">{{p.email}} {{p.firstName}} {{p.lastName}} {{p.reason or ''}}</label><details><summary>Изменить</summary>{{start('edit',0,lid)}}<input type=hidden name=old value="{{p.email}}">{% for k in ['email','firstName','lastName'] %}<input name="{{k}}" value="{{p[k]}}">{% endfor %}<button>Сохранить для всех списков</button></form>
+</details></div>{% endfor %}{{pages(people|length)}}</section>
+
+
+<section><h2>Исключённые адреса</h2>{{start('block')}}<input name=email type=email required placeholder="Email">
+<button>Исключить</button></form>
+<p>До 100 совпадений по текущему поиску</p>{% for b in blocked %}<p>{{b.email}} · {{b.reason}}</p>{% endfor %}</section>
+
+{% elif page=='map' %}
+<h1>Столбцы CSV</h1>
+<section>{{start('map',0,lid)}}<select name=sep>{% for k,v in [('comma',','),('semi',';'),('tab','\t')] %}<option value="{{k}}" {{'selected' if v==sep}}>{{k}}</option>{% endfor %}</select>
+<label><input type=checkbox name=header {{'checked' if header}}> Первая строка — заголовок</label>
+<div class=scroll><table>
+<tr>{% for x in cols %}<th><select name=col>{% for v in ['','email','firstName','lastName'] %}<option value="{{v}}" {{'selected' if v==x}}>{{v or 'Пропустить'}}</option>{% endfor %}</select></th>{% endfor %}</tr>{% for row in table %}
+<tr>{% for x in row %}<td>{{x}}</td>{% endfor %}</tr>{% endfor %}</table></div>
+<button>Подтвердить импорт</button></form>
+</section>
+
+{% elif page=='compose' %}
+<h1>Редактор письма</h1>{{start('draft',a.id if a and a.state=='DRAFT' and not request.args.get('copy') else 0)}}
+
+<section class=grid>{% for k,t in [('name','Название кампании'),('subject','Тема'),('sender','Отправитель'),('address','Email'),('reply','Reply-To')] %}
+<label>{{t}}<input name="{{k}}" value="{{a[k] if a else cfg.get(k,'')}}" {{'required' if k!='reply'}}></label>{% endfor %}</section>
+
+
+<section><div id=tools></div><div contenteditable=true id=editor>{{a.html|safe if a else ''}}</div><textarea hidden name=source id=source></textarea><p>{% raw %}Персонализация — {{firstName}}, {{lastName}}, {{email}}{% endraw %}</p></section>
+
+
+<section><h2>Получатели</h2>{% for l in lists %}
+<label><input type=checkbox name=lists value="{{l.id}}" {{'checked' if l.id in chosen}}>{{l.name}} ({{l.n}})</label>{% else %}<a href="/lists">Создать список</a>{% endfor %}</section>
+<button>Сохранить и проверить</button></form>
+
+{% elif page=='detail' %}
+
+<div class=row><h1>{{a.name}}</h1><mark>{{a.state}}</mark><a href="/compose?id={{a.id}}&copy=1">Создать копию</a></div>
+{% if a.state=='DRAFT' %}
+
+<section><a href="/compose?id={{a.id}}">← Редактировать</a><h2>{{a.subject}}</h2><p>{{a.sender}} &lt;{{a.address}}&gt;</p>
+<button id=mobile>Телефон / компьютер</button><article>{{preview|safe}}</article><small>К письму добавится ссылка для отписки.</small>{{test(a.id)}}</section>
+
+
+<section><h2>Подтверждение</h2>{% for l in lists if l.id in chosen %}<mark>{{l.name}}</mark> {% endfor %}
+<p>Всего {{total}} · Дубли {{total-unique}} · Исключены {{unique-count}} · Получат {{count}}</p>
+<p>По квоте {{limit}} в час — ориентир {{(count*60/limit)|round(1)}} мин. Фактическое время зависит от SMTP и общей очереди.</p>
+{{start('launch',a.id)}}<input type=hidden name=digest value="{{digest}}">
+
+<label><input type=radio name=mode value=now checked> Отправить сейчас</label>
+
+<label><input type=radio name=mode value=later> Запланировать отправку</label>{{when()}}
+<button {{'disabled' if not count}}>Подтвердить</button></form>
+</section>
+
+{% else %}
+
+<section>{% if a.scheduledAt %}<aside>Запланировано на {{dt(a.scheduledAt)}}</aside>{% endif %}
+
+<div class=row>{% if a.state=='SCHEDULED' %}{{start('move',a.id)}}{{when()}}<button>Перенести</button></form>
+{% endif %}
+{% if a.state in ['QUEUED','SENDING'] %}{{button('pause','Пауза',a.id)}}{% elif a.state=='PAUSED' %}{{button('resume','Продолжить',a.id)}}{% endif %}
+{% if a.state not in ['COMPLETED','CANCELLED'] %}{{button('cancel','Отменить',a.id)}}{% endif %}<a href="/detail?id={{a.id}}">Обновить</a></div>
+{{metrics(a)}}<small>Отправлено означает приём сервером SMTP. Загрузка картинки может быть автоматической или заблокированной. Открытия приблизительны.</small></section>
+
+
+<section><form><input type=hidden name=id value="{{a.id}}"><input name=q placeholder="Поиск email" value="{{request.args.get('q','')}}"><select name=status><option value="">Все статусы</option>{% for x in ['QUEUED','SENDING','SENT','FAILED','SKIPPED','CANCELLED'] %}<option {{'selected' if request.args.get('status')==x}}>{{x}}</option>{% endfor %}</select>
+<button>Найти</button></form>
+
+<div class=scroll><table>
+<tr>{% for t in ['Email','Статус','Отправлено','Открытия','Первое открытие','Попытки','Ошибка'] %}<th>{{t}}</th>{% endfor %}</tr>{% for j in jobs[:50] %}
+<tr><td>{{j.email}}</td><td>{{j.status}}</td><td>{{dt(j.sent)}}</td><td>{{j.opens}}</td><td>{{dt(j.firstOpen)}}</td><td>{{j.tries}}</td><td>{{j.error or ''}}</td></tr>{% endfor %}</table></div>{{pages(jobs|length)}}</section>
+
+{% endif %}{% endif %}</main></body></html>
